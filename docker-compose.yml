@@ -1,0 +1,51 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: rag-ollama
+    volumes:
+      - ./data/ollama:/root/.ollama
+    ports:
+      - "11434:11434"
+    restart: unless-stopped
+    # Note : Sur Debian avec GPU NVIDIA ou AMD, vous pourrez ajouter 
+    # les sections 'deploy' ou 'devices' spécifiques ici, et les retirer sur Mac/Windows.
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: rag-postgres
+    environment:
+      POSTGRES_USER: rag_user # Changer
+      POSTGRES_PASSWORD: rag_password_securise # Changer
+      POSTGRES_DB: openwebui # Changer
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  chromadb:
+    image: chromadb/chroma:latest
+    container_name: rag-chromadb
+    volumes:
+      - ./data/chromadb:/chroma/chroma
+    environment:
+      - IS_PERSISTENT=TRUE
+    restart: unless-stopped
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: rag-ui
+    ports:
+      - "3000:8080"
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - DATABASE_URL=postgresql://rag_user:rag_password_securise@postgres:5432/openwebui
+      - VECTOR_DB=chroma
+      - CHROMA_HTTP_HOST=chromadb
+      - CHROMA_HTTP_PORT=8000
+      - WEBUI_SECRET_KEY=cle_secrete_a_modifier
+    volumes:
+      - ./data/open-webui:/app/backend/data
+    depends_on:
+      - ollama
+      - postgres
+      - chromadb
+    restart: unless-stopped
